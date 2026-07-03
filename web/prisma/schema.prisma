@@ -1,0 +1,99 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Agent {
+  id           String          @id @default(cuid())
+  name         String          @unique
+  description  String          @default("")
+  framework    String          @default("google-adk")
+  model        String          @default("azure/gpt-4.1")
+  instruction  String          @default("")
+  visibility   String          @default("private")
+  voiceEnabled Boolean         @default(false)
+  config       String          @default("{}")
+  tools        AgentTool[]
+  workflows    WorkflowAgent[]
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+}
+
+model McpServer {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  description String    @default("")
+  transport   String    @default("http")
+  url         String    @default("")
+  visibility  String    @default("private")
+  tools       McpTool[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model McpTool {
+  id          String      @id @default(cuid())
+  serverId    String
+  server      McpServer   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  name        String
+  description String      @default("")
+  serviceType String      @default("custom")
+  params      String      @default("[]")
+  agents      AgentTool[]
+  createdAt   DateTime    @default(now())
+
+  @@unique([serverId, name])
+}
+
+model AgentTool {
+  agentId String
+  toolId  String
+  agent   Agent   @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  tool    McpTool @relation(fields: [toolId], references: [id], onDelete: Cascade)
+
+  @@id([agentId, toolId])
+}
+
+model Workflow {
+  id          String          @id @default(cuid())
+  name        String          @unique
+  description String          @default("")
+  visibility  String          @default("private")
+  definition  String          @default("{}")
+  agents      WorkflowAgent[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model WorkflowAgent {
+  workflowId String
+  agentId    String
+  routeLabel String   @default("")
+  position   Int      @default(0)
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  agent      Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@id([workflowId, agentId])
+}
+
+model ChatSession {
+  id        String        @id @default(cuid())
+  kind      String
+  refId     String
+  title     String        @default("New chat")
+  messages  ChatMessage[]
+  createdAt DateTime      @default(now())
+}
+
+model ChatMessage {
+  id        String      @id @default(cuid())
+  sessionId String
+  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role      String
+  content   String
+  createdAt DateTime    @default(now())
+}
